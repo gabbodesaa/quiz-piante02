@@ -239,7 +239,7 @@
 
 <div class="container">
     <header>
-        <h1>🌱 Quiz Fotografico - Piante d'Acqua</h1>
+        <h1>🌱 Quiz - Piante d'Acqua</h1>
         <p>Metti alla prova il tuo pollice verde con immagini e timer dinamico dal file CSV!</p>
     </header>
 
@@ -298,7 +298,7 @@
     const scoreComment = document.getElementById('score-comment');
 
     function loadQuizFromCSV() {
-        Papa.parse('quiz01.csv', {
+        Papa.parse('quiz02.csv', {
             download: true,
             header: true,
             skipEmptyLines: true,
