@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Interattivo con Immagini - Piante d'Acqua</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #2c5e3b; /* Verde Botanico piantedacqua.it */
+            --secondary-color: #e58e9d; /* Rosa Ninfea */
+            --text-color: #2c3e50;
+            --bg-color: #f4f8f5;
+            --card-bg: #ffffff;
+            --success-color: #27ae60;
+            --error-color: #e74c3c;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.6;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 750px;
+            margin: 40px auto;
+            background: var(--card-bg);
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(44, 94, 59, 0.1);
+            border-top: 6px solid var(--primary-color);
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 25px;
+            border-bottom: 2px solid #eef2f0;
+            padding-bottom: 20px;
+        }
+
+        header h1 {
+            color: var(--primary-color);
+            font-size: 26px;
+            margin-bottom: 10px;
+        }
+
+        header p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .quiz-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+
+        .quiz-progress {
+            color: var(--primary-color);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            font-size: 14px;
+        }
+
+        .timer-box {
+            background: #f8faf9;
+            padding: 6px 14px;
+            border-radius: 20px;
+            border: 2px solid #e2e8e4;
+            font-size: 14px;
+        }
+
+        .timer-box.urgent {
+            border-color: var(--error-color);
+            color: var(--error-color);
+            background: #fdf3f3;
+            animation: pulse 1s infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.03); }
+        }
+
+        .question-text {
+            font-size: 19px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            color: #1a3322;
+        }
+
+        /* Griglia flessibile adattiva: 2 colonne per immagini, 1 colonna per testi lunghi */
+        .options-list {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            list-style: none;
+            margin-bottom: 20px;
+        }
+
+        /* Se le opzioni sono testuali lunghe o siamo su mobile, usa una sola colonna */
+        .options-list.text-only {
+            grid-template-columns: 1fr;
+        }
+
+        @media (max-width: 600px) {
+            .options-list {
+                grid-template-columns: 1fr !important;
+            }
+        }
+
+        .option-item {
+            background: #f8faf9;
+            border: 2px solid #e2e8e4;
+            border-radius: 8px;
+            padding: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .option-item:hover {
+            border-color: var(--primary-color);
+            background: #f0f5f1;
+        }
+
+        .option-item.selected {
+            border-color: var(--primary-color);
+            background: #e2ede4;
+        }
+
+        .option-item.correct {
+            border-color: var(--success-color);
+            background: #d4edda;
+            color: #155724;
+            font-weight: bold;
+        }
+
+        .option-item.wrong {
+            border-color: var(--error-color);
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        /* Stile specifico per le immagini del quiz */
+        .option-img {
+            max-width: 100%;
+            height: 160px;
+            object-fit: cover;
+            border-radius: 6px;
+            margin-top: 10px;
+            border: 1px solid #ddd;
+        }
+
+        .explanation-box {
+            background: #ebf5ee;
+            border-left: 4px solid var(--primary-color);
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 0 8px 8px 0;
+            display: none;
+            font-size: 14px;
+        }
+
+        .explanation-box strong {
+            color: var(--primary-color);
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        .btn {
+            display: block;
+            width: 100%;
+            background: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 14px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: center;
+        }
+
+        .btn:hover {
+            background: #1e4229;
+        }
+
+        .btn:disabled {
+            background: #cccccc;
+            cursor: not-allowed;
+        }
+
+        .results-screen {
+            text-align: center;
+            display: none;
+        }
+
+        .score-box {
+            background: #f0f7f2;
+            padding: 20px;
+            border-radius: 10px;
+            border: 2px dashed var(--primary-color);
+            margin: 25px auto;
+            max-width: 300px;
+        }
+
+        .score-display {
+            font-size: 54px;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+
+        #loading-screen {
+            text-align: center;
+            padding: 40px 0;
+            font-weight: bold;
+            color: var(--primary-color);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>🌱 Quiz Fotografico - Piante d'Acqua</h1>
+        <p>Metti alla prova il tuo pollice verde con immagini e timer dinamico dal file CSV!</p>
+    </header>
+
+    <div id="loading-screen">🔄 Caricamento delle domande e delle immagini dal file CSV...</div>
+
+    <div id="quiz-screen" style="display: none;">
+        <div class="quiz-meta">
+            <div class="quiz-progress" id="progress-text">Domanda 1 di ...</div>
+            <div class="timer-box" id="timer-box">⏱️ <span id="timer-countdown">60</span>s</div>
+        </div>
+        
+        <div class="question-text" id="question-text">Testo della domanda</div>
+        <ul class="options-list" id="options-container"></ul>
+
+        <div class="explanation-box" id="explanation-box">
+            <strong>💡 Lo Sapevi che?</strong>
+            <span id="explanation-text">Spiegazione tecnica...</span>
+        </div>
+
+        <button class="btn" id="action-btn" disabled>Verifica Risposta</button>
+    </div>
+
+    <div class="results-screen" id="results-screen">
+        <h2>Quiz Completato!</h2>
+        <div class="score-box">
+            <div class="score-display" id="score-text">0/100</div>
+            <p id="raw-answers-text" style="font-size:14px; margin-top:5px; color:#555;"></p>
+        </div>
+        <p class="score-comment" id="score-comment" style="margin-bottom: 25px; font-weight: 500;"></p>
+        <button class="btn" onclick="resetQuiz()">Ricomincia il Quiz</button>
+    </div>
+</div>
+
+<script>
+    let quizData = [];
+    let currentQuestionIndex = 0;
+    let correctAnswersCount = 0;
+    let selectedOptionLetter = null;
+    let isAnswerChecked = false;
+    let countdownInterval = null;
+    let timeLeft = 0;
+
+    const loadingScreen = document.getElementById('loading-screen');
+    const quizScreen = document.getElementById('quiz-screen');
+    const progressText = document.getElementById('progress-text');
+    const timerBox = document.getElementById('timer-box');
+    const timerCountdown = document.getElementById('timer-countdown');
+    const questionText = document.getElementById('question-text');
+    const optionsContainer = document.getElementById('options-container');
+    const explanationBox = document.getElementById('explanation-box');
+    const explanationText = document.getElementById('explanation-text');
+    const actionBtn = document.getElementById('action-btn');
+    const resultsScreen = document.getElementById('results-screen');
+    const scoreText = document.getElementById('score-text');
+    const rawAnswersText = document.getElementById('raw-answers-text');
+    const scoreComment = document.getElementById('score-comment');
+
+    function loadQuizFromCSV() {
+        Papa.parse('quiz01.csv', {
+            download: true,
+            header: true,
+            skipEmptyLines: true,
+            complete: function(results) {
+                quizData = results.data;
+                if (quizData && quizData.length > 0) {
+                    loadingScreen.style.display = "none";
+                    quizScreen.style.display = "block";
+                    loadQuestion();
+                } else {
+                    loadingScreen.innerText = "⚠️ Errore: Il file CSV è vuoto o malformato.";
+                }
+            },
+            error: function() {
+                loadingScreen.innerHTML = "⚠️ <strong>Errore di collegamento:</strong><br>Impossibile leggere il file 'quiz01.csv'. Ricorda di non aprirlo con il doppio clic, ma di caricarlo online o usare un server locale (es. Live Server).";
+            }
+        });
+    }
+
+    function loadQuestion() {
+        isAnswerChecked = false;
+        selectedOptionLetter = null;
+        actionBtn.disabled = true;
+        actionBtn.innerText = "Verifica Risposta";
+        explanationBox.style.display = "none";
+        optionsContainer.innerHTML = "";
+        optionsContainer.classList.remove('text-only');
+        timerBox.classList.remove('urgent');
+
+        const currentQuestion = quizData[currentQuestionIndex];
+        progressText.innerText = `Domanda ${currentQuestionIndex + 1} di ${quizData.length}`;
+        questionText.innerText = currentQuestion.Domanda;
+
+        const options = [
+            { letter: 'A', text: currentQuestion["Opzione A"] },
+            { letter: 'B', text: currentQuestion["Opzione B"] },
+            { letter: 'C', text: currentQuestion["Opzione C"] },
+            { letter: 'D', text: currentQuestion["Opzione D"] }
+        ];
+
+        // Controlla se le risposte sono link di immagini per impostare la griglia corretta
+        let containsImages = false;
+
+        options.forEach(opt => {
+            if(opt.text) {
+                const li = document.createElement('li');
+                li.className = 'option-item';
+                li.dataset.letter = opt.letter;
+                
+                // Se il testo è un URL (inizia con http o https), genera un tag img
+                if (opt.text.trim().match(/^https?:\/\//i)) {
+                    containsImages = true;
+                    li.innerHTML = `<strong>Opzione ${opt.letter}</strong><img src="${opt.text.trim()}" class="option-img" alt="Foto opzione">`;
+                } else {
+                    li.innerText = `${opt.letter}. ${opt.text}`;
+                }
+                
+                li.onclick = () => selectOption(li, opt.letter);
+                optionsContainer.appendChild(li);
+            }
+        });
+
+        // Se non ci sono immagini, forza la visualizzazione a lista singola per i testi
+        if (!containsImages) {
+            optionsContainer.classList.add('text-only');
+        }
+
+        let csvTimerValue = parseInt(currentQuestion.Timer);
+        timeLeft = (!isNaN(csvTimerValue) && csvTimerValue > 0) ? csvTimerValue : 60;
+        timerCountdown.innerText = timeLeft;
+        startTimer();
+    }
+
+    function startTimer() {
+        clearInterval(countdownInterval);
+        countdownInterval = setInterval(() => {
+            timeLeft--;
+            timerCountdown.innerText = timeLeft;
+            if (timeLeft <= 10) timerBox.classList.add('urgent');
+            if (timeLeft <= 0) {
+                clearInterval(countdownInterval);
+                checkAnswer(); // Forza la verifica automatica a tempo scaduto
+            }
+        }, 1000);
+    }
+
+    function selectOption(element, letter) {
+        if (isAnswerChecked) return;
+        document.querySelectorAll('.option-item').forEach(item => item.classList.remove('selected'));
+        element.classList.add('selected');
+        selectedOptionLetter = letter;
+        actionBtn.disabled = false;
+    }
+
+    actionBtn.onclick = () => {
+        if (!isAnswerChecked) {
+            clearInterval(countdownInterval);
+            checkAnswer();
+        } else {
+            currentQuestionIndex++;
+            if (currentQuestionIndex < quizData.length) {
+                loadQuestion();
+            } else {
+                showResults();
+            }
+        }
+    };
+
+    function checkAnswer() {
+        isAnswerChecked = true;
+        const currentQuestion = quizData[currentQuestionIndex];
+        const correctLetter = currentQuestion["Risposta Corretta"].trim();
+
+        document.querySelectorAll('.option-item').forEach(item => {
+            if (item.dataset.letter === correctLetter) {
+                item.classList.add('correct');
+            } else if (item.dataset.letter === selectedOptionLetter) {
+                item.classList.add('wrong');
+            }
+        });
+
+        if (selectedOptionLetter === correctLetter) {
+            correctAnswersCount++;
+        }
+
+        explanationText.innerText = (timeLeft <= 0 ? "⏱️ Tempo Scaduto! " : "") + currentQuestion.Spiegazione;
+        explanationBox.style.display = "block";
+        actionBtn.innerText = (currentQuestionIndex === quizData.length - 1) ? "Mostra Risultati" : "Prossima Domanda";
+    }
+
+    function showResults() {
+        quizScreen.style.display = "none";
+        resultsScreen.style.display = "block";
+        const finalScore = Math.round((correctAnswersCount / quizData.length) * 100);
+        scoreText.innerText = `${finalScore}/100`;
+        rawAnswersText.innerText = `(${correctAnswersCount} risposte corrette su ${quizData.length} domande totali)`;
+        
+        let comment = "";
+        if (finalScore >= 80) comment = "🪷 Eccellente! Hai un fantastico occhio botanico e una conoscenza perfetta dell'ecosistema di Piantedacqua.it!";
+        else if (finalScore >= 50) comment = "🐟 Buon punteggio! Conosci le basi dei laghetti, ma hai fallito qualche riconoscimento visivo delle specie.";
+        else comment = "🍂 Bisogna studiare! Il tuo punteggio è basso, ti consigliamo di osservare meglio le schede del nostro vivaio online.";
+        scoreComment.innerText = comment;
+    }
+
+    function resetQuiz() {
+        currentQuestionIndex = 0;
+        correctAnswersCount = 0;
+        resultsScreen.style.display = "none";
+        quizScreen.style.display = "block";
+        loadQuestion();
+    }
+
+    window.onload = loadQuizFromCSV;
+</script>
+</body>
+</html>
